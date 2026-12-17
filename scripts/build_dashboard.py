@@ -476,6 +476,8 @@ def main():
         need = min(2, len(g))
         scored = []
         for title, kind, tg, weight, rating in taste:
+            if norm(title) == norm(c["title"]):
+                continue
             overlap = len(g & tg)
             if overlap >= need and overlap:
                 scored.append((overlap * 3 + (1 if kind == c["type"] else 0) + weight / 2 + rating / 10, title))
