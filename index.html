@@ -43,12 +43,13 @@
     display: none; max-width: 700px; margin: 16px auto; padding: 14px 18px;
     background: #3a1f24; border: 1px solid #7a3540; border-radius: 10px; color: #ffb4bd; text-align: center;
   }
-  .kpis { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; padding: 18px 24px 28px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; padding: 18px 24px 28px; max-width: 1500px; margin: 0 auto; }
   .kpi {
     background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px;
-    padding: 18px 26px; min-width: 150px; text-align: center;
+    padding: 18px 12px; text-align: center;
   }
   .kpi .value { font-size: 1.9rem; font-weight: 700; color: var(--accent2); }
+  .kpi .kstar { color: var(--star); font-size: 1.4rem; margin-left: 3px; vertical-align: 2px; }
   .kpi .label { color: var(--muted); font-size: 0.8rem; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
   .kpi .sub { color: var(--muted); font-size: 0.72rem; margin-top: 6px; }
   .section { max-width: 1500px; margin: 0 auto; padding: 0 24px 32px; }
@@ -422,6 +423,11 @@ async function main() {
   const beforeEps = before.reduce((s, a) => s + (a.episodes || 0), 0);
   const beforeShows = before.filter(a => a.type === 'show').length;
   const beforeMovies = before.filter(a => a.type === 'movie').length;
+  // IMDb average over everything watched: streamed plays plus the episodes (or movie) of each
+  // title seen before, so a series seen before weighs as many episodes as were seen.
+  const imdbSum = ratedPlays.reduce((s, p) => s + p.r, 0) + before.reduce((s, a) => s + (a.imdbSum || 0), 0);
+  const imdbN = ratedPlays.length + before.reduce((s, a) => s + (a.imdbN || 0), 0);
+  const myStars = data.myStars || {};
   const split = (streamed, prior, approx) => prior
     ? `${streamed.toLocaleString()} streamed + ${approx ? '~' : ''}${prior.toLocaleString()} seen before` : '';
   const kpis = [
@@ -430,11 +436,15 @@ async function main() {
     { label: 'Episodes', value: (eps.length + beforeEps).toLocaleString(), sub: split(eps.length, beforeEps, true) },
     { label: 'Shows', value: (shows.length + beforeShows).toLocaleString(), sub: split(shows.length, beforeShows) },
     { label: 'Movies', value: (movies.length + beforeMovies).toLocaleString(), sub: split(movies.length, beforeMovies) },
-    { label: 'Avg IMDb rating', value: avgImdb.toFixed(1), sub: 'of what I streamed' },
+    { label: 'Avg IMDb rating', value: (imdbSum / (imdbN || 1)).toFixed(1),
+      sub: before.length ? `streamed + seen before (${avgImdb.toFixed(1)} streamed only)` : 'of what I streamed' },
+    { label: 'My stars', value: myStars.avg != null ? `${myStars.avg.toFixed(1)}<span class="kstar">&#9733;</span>` : '–',
+      sub: myStars.count ? `average of ${myStars.count.toLocaleString()} title${myStars.count > 1 ? 's' : ''} I've rated` : 'rate titles in Have I seen it?',
+      title: myStars.dist ? myStars.dist.map((n, i) => `${i + 1}★: ${n}`).join('  ') : '' },
     { label: 'Years', value: years.length ? (Math.max(...years) - Math.min(...years) + 1) : '-', sub: years.length ? `${Math.min(...years)}–${Math.max(...years)}` : '' },
   ];
   document.getElementById('kpis').innerHTML = kpis.map(k =>
-    `<div class="kpi"><div class="value">${k.value}</div><div class="label">${k.label}</div>${k.sub ? `<div class="sub">${k.sub}</div>` : ''}</div>`).join('');
+    `<div class="kpi"${k.title ? ` title="${k.title}"` : ''}><div class="value">${k.value}</div><div class="label">${k.label}</div>${k.sub ? `<div class="sub">${k.sub}</div>` : ''}</div>`).join('');
   const gen = new Date(data.generatedAt);
   document.getElementById('meta').textContent =
     `${plays.length.toLocaleString()} plays tracked · IMDb ratings as of ${gen.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`;

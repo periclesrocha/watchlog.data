@@ -404,6 +404,17 @@ def main():
             return None, len(aired_eps) or None
         return len(aired_eps) * i["runtime"], len(aired_eps)
 
+    def seen_imdb(t, kind, i, seasons=None):
+        """IMDb ratings of what was seen, for the page's average: (sum, count) over the aired
+        episodes of the seasons seen, like the streamed plays; a movie (or a series with no
+        episode data) counts once, with its own rating."""
+        if kind == "show":
+            eps = [ratings[e][0] for s, lst in seen_show_eps.get(t, {}).items() if seasons is None or s in seasons
+                   for e in lst if e in ratings]
+            if eps:
+                return round(sum(eps), 1), len(eps)
+        return (i["rating"], 1) if i.get("rating") is not None else (None, 0)
+
     # ---- titles watched outside the synced history (no dates) ----
     out_also = []
     for t, e in quiz_seen.items():
@@ -412,11 +423,12 @@ def main():
         r, i = e["row"], info(t)
         seasons = None if (r["type"] != "show" or e["all"]) else sorted(e["seasons"])
         mins, eps_n = seen_minutes(t, r["type"], i, seasons)
+        imdb_sum, imdb_n = seen_imdb(t, r["type"], i, seasons)
         aired_seasons = sum(1 for eps in seen_show_eps.get(t, {}).values() if any(x in ratings for x in eps))
         out_also.append({"title": r["title"], "year": to_int(r.get("year")), "type": r["type"], "id": t,
                          "note": "Marked seen on the site", "answeredAt": e["at"] or None,
                          "rating": i["rating"], "votes": i["votes"], "genres": i["genres"],
-                         "minutes": mins, "episodes": eps_n,
+                         "minutes": mins, "episodes": eps_n, "imdbSum": imdb_sum, "imdbN": imdb_n,
                          "seasons": seasons, "seasonsTotal": aired_seasons or None,
                          "stars": round(sum(e["stars"]) / len(e["stars"]), 1) if e["stars"] else None})
     for r in also_csv:
@@ -428,9 +440,10 @@ def main():
             continue  # it has since shown up in the synced history
         i = info(t) if t else {"rating": None, "votes": None, "genres": [], "runtime": None}
         mins, eps_n = seen_minutes(t, r["type"], i) if t else (None, None)
+        imdb_sum, imdb_n = seen_imdb(t, r["type"], i) if t else (None, 0)
         out_also.append({"title": r["title"], "year": to_int(r.get("year")), "type": r["type"], "id": t,
                          "note": r.get("note") or "", "rating": i["rating"], "votes": i["votes"], "genres": i["genres"],
-                         "minutes": mins, "episodes": eps_n})
+                         "minutes": mins, "episodes": eps_n, "imdbSum": imdb_sum, "imdbN": imdb_n})
 
     # ---- recommendations ----
     watched_ids = show_ids | movie_ids | also_ids
@@ -528,11 +541,15 @@ def main():
             and ((s["last"] or "") >= cutoff or s["watched"] / s["aired"] >= 0.5)]
     cont.sort(key=lambda s: (s["last"] or ""), reverse=True)
 
+    per_title = [sum(e["stars"]) / len(e["stars"]) for e in quiz_seen.values() if e["stars"]]
     dashboard = {
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "plays": out_plays, "shows": out_shows, "movies": out_movies, "myRatings": out_my,
         "recommendations": out_recs, "recGenres": REC_GENRES, "alsoWatched": out_also,
         "quizAnswered": len(quiz_latest),
+        # Stars given on the site: one average per title (a series' seasons averaged first).
+        "myStars": {"avg": round(sum(per_title) / len(per_title), 2) if per_title else None, "count": len(per_title),
+                    "dist": [sum(1 for x in per_title if round(x) == n) for n in range(1, 6)]},
         # Every current answer (key: title ID, or ID:S<season>) and the titles in the synced
         # history, so the page's search can show what's already known about a title.
         "quizAnswers": {(t if s is None else f"{t}:S{s}"): [r["answer"], to_int(r.get("stars"))]
