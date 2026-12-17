@@ -12,6 +12,7 @@ and hosted on **GitHub Pages**, the same way as
 
 - **What to watch next**: hand-picked recommendations based on my history
   (`data/recommendations.csv`), each with its IMDb rating and the titles that led to it.
+  Top picks come first.
 - **Pick up where you left off**: well-rated shows I haven't finished, with the next episode.
 - Hours per year, most-watched shows, hours by genre, the IMDb rating of what I watch,
   my own ratings vs. IMDb, movies by decade.
@@ -57,15 +58,20 @@ Shows finished outside the synced history go in `data/finished_shows.csv`
 (`title`, `imdb_id`, `note`) so they drop off "Pick up where you left off".
 
 The **Have I seen it?** section at the bottom asks about popular IMDb titles that aren't
-in the history (`data/quiz.json`, rebuilt by the Action). Answers are appended to
-`data/quiz_answers.csv` straight from the page through the GitHub API, using a
+in the history (`data/quiz.json`, rebuilt by the Action). Series are asked season by
+season. Each movie or season gets 1–5 stars (Goodreads-style: did not like it, it was ok,
+liked it, really liked it, it was amazing), which means "seen it", or **Not seen it**, or
+**Maybe (don't remember)**. Answers are appended to `data/quiz_answers.csv`
+(`imdb_id`, `title`, `year`, `type`, `season`, `answer` = `seen` / `not_seen` / `maybe`,
+`stars`, `answered_at`) straight from the page through the GitHub API, using a
 fine-grained token with *Contents: Read and write* on this repo only, stored in your
-browser. "Seen it" titles join the seen list and are never recommended; "Not seen it"
-titles are never asked again.
+browser. Seen titles join the seen list with their stars (and count toward the totals,
+using the seasons seen) and are never recommended; nothing answered is asked again,
+except new seasons of a series. Older answers with no season cover the whole series.
 
 To change the recommendations, edit `data/recommendations.csv` (`title`, `year`,
 `type` = `show` or `movie`, `because`, `why`; `imdb_id` is optional and only needed if
-the title match picks the wrong one) and push. Anything already in the history is
+the title match picks the wrong one; `pick` = `top` shows it first, as a top pick) and push. Anything already in the history is
 skipped automatically.
 
 ### Running the build locally (optional)

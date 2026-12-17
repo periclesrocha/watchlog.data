@@ -119,18 +119,36 @@
   }
   .download-link:hover { border-color: var(--accent2); }
   /* Have I seen it? */
-  .quiz { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .quiz { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
   .quiz .rec { transition: opacity .25s ease, transform .25s ease; }
-  .quiz .rec.leaving { opacity: 0; transform: scale(.96); }
-  .quiz .buttons { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .quiz .rec.leaving, .quiz .season.leaving { opacity: 0; transform: scale(.96); }
   .quiz button, .setup button, .linkish {
     font: inherit; font-size: 0.85rem; border-radius: 10px; padding: 8px 12px; cursor: pointer;
     border: 1px solid var(--card-border); background: #1d263a; color: var(--text);
   }
-  .quiz button { flex: 1; font-weight: 600; letter-spacing: .02em; }
-  .quiz button.seen { background: #12403f; border-color: #1f6b68; color: #b8f0eb; }
-  .quiz button.seen:hover { border-color: var(--accent2); }
-  .quiz button.not:hover { border-color: var(--muted); }
+  .quiz .answer { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .quiz .star-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+  /* Stars are laid out 5..1 and reversed, so hovering one lights it and every star before it. */
+  .quiz .stars { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; }
+  .quiz .stars button { background: none; border: none; padding: 0 2px; font-size: 1.6rem; line-height: 1; color: #3a4560; }
+  .quiz .stars button:hover, .quiz .stars button:hover ~ button, .quiz .stars button:focus-visible,
+  .quiz .stars button:focus-visible ~ button { color: var(--star); }
+  .quiz .star-label { color: var(--muted); font-size: 0.8rem; }
+  .quiz .alt { display: flex; gap: 8px; }
+  .quiz .alt button { flex: 1 1 auto; font-weight: 600; white-space: nowrap; }
+  .quiz .alt button:hover { border-color: var(--muted); }
+  .quiz .seasons { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; margin: 2px -4px 0; padding: 0 4px; }
+  .quiz .season { border-top: 1px solid var(--card-border); padding: 8px 0 6px; transition: opacity .2s ease, transform .2s ease; }
+  .quiz .season .label { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; }
+  .quiz .season .label .muted { font-size: 0.78rem; }
+  .quiz .season .answer { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-top: 4px; }
+  .quiz .season .stars button { font-size: 1.35rem; }
+  .quiz .season .alt button { flex: 0 0 auto; padding: 5px 10px; font-size: 0.78rem; }
+  .quiz .rest { align-self: flex-start; margin-top: 6px; }
+  .badge.top { color: #1a1200; background: var(--star); border-color: var(--star); font-weight: 700; }
+  .rec.top-pick { border-color: #6b5a14; }
+  .mystars { color: var(--star); letter-spacing: 1px; white-space: nowrap; }
+  .mystars .off { color: #3a4560; }
   .quiz-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 0.85rem; min-height: 1.4em; margin: 0 0 12px; }
   .quiz-status .ok { color: var(--accent2); }
   .quiz-status .err { color: #ffb4bd; }
@@ -258,7 +276,7 @@
 <section class="section" id="seen-it">
   <div class="section-header">
     <h2>Have I seen it?</h2>
-    <span class="hint">Popular titles on IMDb that aren't in my history. <b>Seen it</b> adds one to my list (no date); <b>Not seen it</b> means it won't be asked again.</span>
+    <span class="hint">Popular titles on IMDb that aren't in my history, series season by season. Stars mean I've seen it (Goodreads-style, 1–5); <b>Not seen it</b> and <b>Maybe</b> mean it won't be asked again.</span>
   </div>
   <div class="setup" id="quiz-gate" hidden>
     Answering is for the site owner: answers are written to this site's GitHub repo, and only a token that can edit the repo can do that.
@@ -282,11 +300,11 @@
 <section class="section" id="seen-before">
   <div class="section-header">
     <h2>Seen before <span class="hint" id="seen-count"></span></h2>
-    <span class="hint">Titles I've seen outside the synced streaming history: no watch dates, and time is estimated (whole series for shows)</span>
+    <span class="hint">Titles I've seen outside the synced streaming history: no watch dates, and time is estimated (for shows, from the seasons seen)</span>
   </div>
   <div class="table-wrap">
     <table class="data" id="seen-table">
-      <thead><tr><th>Title</th><th>Type</th><th>IMDb</th><th>Est. time</th><th>Added</th></tr></thead>
+      <thead><tr><th>Title</th><th>Type</th><th>IMDb</th><th>My stars</th><th>Est. time</th><th>Added</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
@@ -465,7 +483,8 @@ async function main() {
   // ---- My rating vs IMDb ----
   const label = { 3: 'Didn’t like it', 7: 'Liked it', 10: 'Loved it' };
   const mine = myRatings.filter(r => r.imdb != null).map(r => ({
-    title: r.title, imdb: r.imdb, mine: label[r.mine] || String(r.mine), kind: r.type === 'movie' ? 'Movies' : 'TV'
+    title: r.title, imdb: r.imdb, mine: label[r.mine] || String(r.mine), kind: r.type === 'movie' ? 'Movies' : 'TV',
+    given: r.stars != null ? `${r.stars} star${r.stars === 1 ? '' : 's'}` + (Number.isInteger(r.stars) ? ` (${STAR_LABELS[r.stars]})` : ' (season average)') : label[r.mine] || String(r.mine)
   }));
   embed('chart-mine-vs-imdb', {
     data: { values: mine },
@@ -475,7 +494,7 @@ async function main() {
       y: { field: 'mine', type: 'nominal', title: null, sort: ['Loved it', 'Liked it', 'Didn’t like it'] },
       yOffset: { field: 'kind', type: 'nominal' },
       color: { field: 'kind', type: 'nominal', title: null, scale: { domain: ['TV', 'Movies'], range: [C.tv, C.movie] } },
-      tooltip: [{ field: 'title', title: 'Title' }, { field: 'mine', title: 'My rating' }, { field: 'imdb', title: 'IMDb', format: '.1f' }]
+      tooltip: [{ field: 'title', title: 'Title' }, { field: 'given', title: 'My rating' }, { field: 'imdb', title: 'IMDb', format: '.1f' }]
     }
   });
 
@@ -612,15 +631,16 @@ function renderRecommendations(recs) {
   const box = document.getElementById('recs');
   const draw = filter => {
     const list = recs.filter(r => filter === 'all' || r.type === filter)
-      .sort((a, b) => (b.rating || 0) - (a.rating || 0));
+      .sort((a, b) => (b.top - a.top) || (b.rating || 0) - (a.rating || 0));
     box.innerHTML = list.map(r => `
-      <div class="rec">
+      <div class="rec${r.top ? ' top-pick' : ''}">
         <div class="top">
           <h3>${r.id ? `<a href="${imdbUrl(r.id)}" target="_blank" rel="noopener">` : ''}${escapeHtml(r.title)}${r.id ? '</a>' : ''}
             <span class="year">${r.year || ''}</span></h3>
           ${ratingHtml(r.rating, r.votes)}
         </div>
         <div class="badges">
+          ${r.top ? '<span class="badge top">Top pick</span>' : ''}
           <span class="badge ${r.type}">${r.type === 'show' ? 'Series' : 'Movie'}</span>
           ${(r.genres || []).map(g => `<span class="badge">${escapeHtml(g)}</span>`).join('')}
           ${r.runtime ? `<span class="badge">${r.runtime} min${r.type === 'show' ? '/ep' : ''}</span>` : ''}
@@ -720,6 +740,7 @@ function renderEpisodes(showId, shows) {
 // titles from data/quiz.json. Until then, answers are remembered locally so the page stays current.
 const REPO = { owner: 'periclesrocha', name: 'watchlog.data', branch: 'main', path: 'data/quiz_answers.csv' };
 const QUIZ_SIZE = 20;
+const QUIZ_COLS = ['imdb_id', 'title', 'year', 'type', 'season', 'answer', 'stars', 'answered_at'];
 const SAVE_DELAY_MS = 4000;
 const store = {
   get(k, fallback) { try { const v = localStorage.getItem('watchlog.' + k); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
@@ -761,7 +782,7 @@ function statusLine(extra = '') {
   if (Q.saving) msg = 'Saving…';
   else if (pending && !token) msg = `${pending} answer${pending > 1 ? 's' : ''} waiting to be saved. Connect GitHub above to save ${pending > 1 ? 'them' : 'it'}.`;
   else if (pending) msg = `${pending} answer${pending > 1 ? 's' : ''} will be saved in a moment…`;
-  const undo = Q.last ? ` <button class="linkish" id="quiz-undo">Undo “${escapeHtml(Q.last.title)}”</button>` : '';
+  const undo = Q.last ? ` <button class="linkish" id="quiz-undo">Undo “${escapeHtml(Q.last.label)}”</button>` : '';
   const conn = token ? ` <button class="linkish" id="quiz-disconnect">Disconnect GitHub</button>` : '';
   setStatus(`${extra}${msg ? `<span>${msg}</span>` : ''}${undo}${conn}`);
   document.getElementById('quiz-undo')?.addEventListener('click', undoLast);
@@ -770,12 +791,38 @@ function statusLine(extra = '') {
   });
 }
 
+const STAR_LABELS = ['', 'did not like it', 'it was ok', 'liked it', 'really liked it', 'it was amazing'];
+const keyOf = (id, season) => season == null ? id : `${id}:S${season}`;
+const nowIso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+// Seasons of a series still to answer: none once the whole series has an answer.
+const remainingSeasons = t => Q.answers[t.id] ? [] : (t.seasons || []).filter(s => !Q.answers[keyOf(t.id, s.n)]);
+const isOpen = t => t.type === 'show' ? remainingSeasons(t).length > 0 : !Q.answers[t.id];
+
+function answerHtml(season, compact) {
+  const stars = [5, 4, 3, 2, 1].map(n => `<button class="star" data-stars="${n}" title="${n} star${n > 1 ? 's' : ''}: ${STAR_LABELS[n]}"
+    aria-label="Seen it: ${n} star${n > 1 ? 's' : ''}, ${STAR_LABELS[n]}">&#9733;</button>`).join('');
+  const alt = `<div class="alt">
+      <button class="not" data-answer="not_seen">Not seen it</button>
+      <button class="maybe" data-answer="maybe" title="Maybe (don't remember)">${compact ? 'Maybe' : 'Maybe (don’t remember)'}</button>
+    </div>`;
+  return compact
+    ? `<div class="answer" data-season="${season ?? ''}"><span class="stars">${stars}</span>${alt}</div>`
+    : `<div class="answer" data-season=""><div class="star-row"><span class="stars">${stars}</span><span class="star-label"></span></div>${alt}</div>`;
+}
+
+function seasonLabel(t, s) {
+  const name = (t.seasonsTotal === 1 && s.n === 1) ? 'The whole series' : `Season ${s.n}`;
+  const bits = [s.year, s.eps ? `${s.eps} ep${s.eps > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+  return `<div class="label"><span><b>${name}</b> <span class="muted">${bits}</span></span>
+    <span class="star-label"></span>${s.r != null ? `<span class="rating" title="Average IMDb rating of its episodes"><span class="star">&#9733;</span> ${s.r.toFixed(1)}</span>` : ''}</div>`;
+}
+
 function renderQuiz() {
   const box = document.getElementById('quiz');
-  const items = Q.pool.filter(t => !Q.answers[t.id]).slice(0, QUIZ_SIZE);
+  const items = Q.pool.filter(isOpen).slice(0, QUIZ_SIZE);
   if (!items.length) { box.innerHTML = '<p class="note">That’s everything for now. More titles show up after the next rebuild.</p>'; return; }
-  box.innerHTML = items.map(t => `
-    <div class="rec" data-id="${escapeHtml(t.id)}">
+  box.innerHTML = items.map(t => {
+    const head = `
       <div class="top">
         <h3><a href="${imdbUrl(t.id)}" target="_blank" rel="noopener">${escapeHtml(t.title)}</a>
           <span class="year">${t.year || ''}${t.type === 'show' && t.endYear && t.endYear !== t.year ? '–' + t.endYear : ''}</span></h3>
@@ -783,59 +830,121 @@ function renderQuiz() {
       </div>
       <div class="badges">
         <span class="badge ${t.type}">${t.type === 'show' ? 'Series' : 'Movie'}</span>
+        ${t.type === 'show' && t.seasonsTotal > 1 ? `<span class="badge">${t.seasonsTotal} seasons</span>` : ''}
         ${(t.genres || []).slice(0, 3).map(g => `<span class="badge">${escapeHtml(g)}</span>`).join('')}
-      </div>
-      <div class="buttons">
-        <button class="seen" data-answer="seen">SEEN IT</button>
-        <button class="not" data-answer="not_seen">NOT SEEN IT</button>
-      </div>
-    </div>`).join('');
+      </div>`;
+    if (t.type !== 'show') return `<div class="rec" data-id="${escapeHtml(t.id)}">${head}${answerHtml(null, false)}</div>`;
+    const rem = remainingSeasons(t);
+    const started = rem.length < (t.seasons || []).length;
+    return `<div class="rec" data-id="${escapeHtml(t.id)}">${head}
+      <div class="seasons">${rem.map(s => `<div class="season" data-season="${s.n}">${seasonLabel(t, s)}${answerHtml(s.n, true)}</div>`).join('')}</div>
+      ${rem.length > 1 ? `<button class="linkish rest" data-answer="rest">${started ? 'Haven’t seen the rest' : 'Haven’t seen any of it'}</button>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function starsHtml(v) {
+  if (v == null) return '';
+  const n = Math.round(v);
+  return `<span class="mystars" title="${v} of 5${Number.isInteger(v) ? ': ' + STAR_LABELS[v] : ' (average of the seasons)'}">${'&#9733;'.repeat(n)}<span class="off">${'&#9733;'.repeat(5 - n)}</span></span>`;
+}
+function seasonsText(list, total) {
+  if (!list || !list.length) return '';
+  const parts = []; let a = list[0], b = list[0];
+  for (const n of list.slice(1).concat([null])) {
+    if (n === b + 1) { b = n; continue; }
+    parts.push(a === b ? `${a}` : `${a}–${b}`); a = b = n;
+  }
+  const all = total && list.length >= total;
+  return `${list.length === 1 ? 'Season' : 'Seasons'} ${parts.join(', ')}${all ? ' (all)' : total ? ` of ${total}` : ''}`;
 }
 
 function renderSeen() {
   // Built data plus anything marked seen here that the next build hasn't picked up yet.
-  const ids = new Set(Q.seenData.map(a => a.id));
-  const local = Object.entries(Q.answers)
-    .filter(([id, a]) => a.answer === 'seen' && !ids.has(id))
-    .map(([id, a]) => ({ id, title: a.title, year: a.year, type: a.type, rating: a.rating, votes: a.votes, answeredAt: a.at, pending: true }));
-  const rows = [...local, ...Q.seenData.filter(a => !Q.withdrawn[a.id])]
-    .sort((a, b) => (b.answeredAt || '').localeCompare(a.answeredAt || ''));
+  const built = Q.seenData.map(a => ({ ...a, seasons: a.seasons ? a.seasons.filter(n => !Q.withdrawn[keyOf(a.id, n)]) : a.seasons }))
+    .filter(a => !Q.withdrawn[a.id] && !(a.seasons && !a.seasons.length));
+  const builtKeys = new Set(Q.seenData.flatMap(a => a.seasons ? a.seasons.map(n => keyOf(a.id, n)) : [a.id]));
+  const byId = new Map(built.map(a => [a.id, a]));
+  const local = new Map();
+  for (const [key, a] of Object.entries(Q.answers)) {
+    if (a.answer !== 'seen' || builtKeys.has(key)) continue;
+    const id = key.split(':')[0];
+    const target = byId.get(id) || local.get(id) || { id, title: a.title, year: a.year, type: a.type, rating: a.rating, votes: a.votes,
+      seasons: a.season == null ? null : [], seasonsTotal: a.seasonsTotal, starList: [] };
+    if (!byId.has(id)) local.set(id, target);
+    target.pending = true; target.answeredAt = a.at;
+    if (a.season != null && target.seasons) target.seasons = [...new Set([...target.seasons, a.season])].sort((x, y) => x - y);
+    if (a.stars) { target.starList = target.starList || []; target.starList.push(a.stars); }
+  }
+  for (const a of [...local.values(), ...byId.values()]) if (a.starList && a.starList.length) {
+    const all = (a.stars != null && byId.has(a.id) ? [a.stars] : []).concat(a.starList);
+    a.stars = Math.round(10 * all.reduce((s, x) => s + x, 0) / all.length) / 10;
+  }
+  const rows = [...local.values(), ...built].sort((a, b) => (b.answeredAt || '').localeCompare(a.answeredAt || ''));
   document.getElementById('seen-count').textContent = rows.length ? `(${rows.length})` : '';
   document.querySelector('#seen-table tbody').innerHTML = rows.length ? rows.map(a => `
     <tr>
-      <td>${a.id ? `<a href="${imdbUrl(a.id)}" target="_blank" rel="noopener">${escapeHtml(a.title)}</a>` : escapeHtml(a.title)}${a.year ? ` <span class="muted">(${a.year})</span>` : ''}</td>
+      <td>${a.id ? `<a href="${imdbUrl(a.id)}" target="_blank" rel="noopener">${escapeHtml(a.title)}</a>` : escapeHtml(a.title)}${a.year ? ` <span class="muted">(${a.year})</span>` : ''}
+        ${a.seasons && a.seasons.length ? `<div style="font-size:.78rem;color:var(--muted)">${seasonsText(a.seasons, a.seasonsTotal)}</div>` : ''}</td>
       <td><span class="badge ${a.type}">${a.type === 'show' ? 'Series' : 'Movie'}</span></td>
       <td class="num">${ratingHtml(a.rating, a.votes)}</td>
-      <td class="muted">${a.minutes ? (a.minutes >= 120 ? Math.round(a.minutes / 60) + ' h' : a.minutes + ' min') + (a.episodes ? ` (${a.episodes} eps)` : '') : (a.pending ? 'after rebuild' : '')}</td>
+      <td>${starsHtml(a.stars)}</td>
+      <td class="muted">${a.pending ? 'after rebuild' : a.minutes ? (a.minutes >= 120 ? Math.round(a.minutes / 60) + ' h' : a.minutes + ' min') + (a.episodes ? ` (${a.episodes} eps)` : '') : ''}</td>
       <td class="muted">${a.pending ? 'just now' : a.answeredAt ? fmtDate(a.answeredAt) : escapeHtml(a.note || '')}</td>
-    </tr>`).join('') : '<tr><td colspan="5" class="muted">Nothing yet. Use the buttons above.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="6" class="muted">Nothing yet. Use the buttons above.</td></tr>';
 }
 
-function answer(id, ans) {
-  const t = Q.pool.find(x => x.id === id);
-  if (!t) return;
-  const at = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  Q.answers[id] = { answer: ans, title: t.title, year: t.year, type: t.type, rating: t.rating, votes: t.votes, at };
-  const row = { imdb_id: id, title: t.title, year: t.year ?? '', type: t.type, answer: ans, answered_at: at };
-  Q.queue.push(row);
-  Q.last = row;
+function answerRow(t, season, ans, stars, at) {
+  Q.answers[keyOf(t.id, season)] = { answer: ans, stars: stars ?? null, season, seasonsTotal: t.seasonsTotal,
+                                     title: t.title, year: t.year, type: t.type, rating: t.rating, votes: t.votes, at };
+  return { imdb_id: t.id, title: t.title, year: t.year ?? '', type: t.type, season: season ?? '', answer: ans, stars: stars ?? '', answered_at: at };
+}
+
+function record(rows, label, leavingEl) {
+  Q.queue.push(...rows);
+  Q.last = { label, rows };
   store.set('answers', Q.answers); store.set('queue', Q.queue);
-  const card = document.querySelector(`#quiz .rec[data-id="${CSS.escape(id)}"]`);
-  if (card) card.classList.add('leaving');
+  if (leavingEl) leavingEl.classList.add('leaving');
   setTimeout(() => { renderQuiz(); renderSeen(); }, 220);
   scheduleSave();
   statusLine();
 }
 
+// One answer: a movie, or one season of a series. Stars mean "seen it".
+function answer(id, season, ans, stars) {
+  const t = Q.pool.find(x => x.id === id);
+  if (!t) return;
+  const at = nowIso();
+  const row = answerRow(t, season, ans, stars, at);
+  const card = document.querySelector(`#quiz .rec[data-id="${CSS.escape(id)}"]`);
+  const last = t.type !== 'show' || !remainingSeasons(t).length;
+  const el = last ? card : card?.querySelector(`.season[data-season="${season}"]`);
+  record([row], season == null ? t.title : `${t.title} S${season}`, el);
+}
+
+// "Haven't seen any of it" answers the whole series; "the rest" answers each remaining season.
+function answerRest(id) {
+  const t = Q.pool.find(x => x.id === id);
+  if (!t) return;
+  const rem = remainingSeasons(t), at = nowIso();
+  const rows = rem.length === (t.seasons || []).length
+    ? [answerRow(t, null, 'not_seen', null, at)]
+    : rem.map(s => answerRow(t, s.n, 'not_seen', null, at));
+  record(rows, rows.length === 1 ? t.title : `${t.title} (rest)`, document.querySelector(`#quiz .rec[data-id="${CSS.escape(id)}"]`));
+}
+
 function undoLast() {
-  const row = Q.last; if (!row) return;
+  const last = Q.last; if (!last) return;
   Q.last = null;
-  delete Q.answers[row.imdb_id];                    // the title goes back in the quiz right away
-  const i = Q.queue.indexOf(row);
-  if (i >= 0) Q.queue.splice(i, 1);                 // not saved yet: just drop it
-  else {                                            // already saved: record an undo for the build
-    Q.queue.push({ ...row, answer: 'undo', answered_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z') });
-    Q.withdrawn[row.imdb_id] = true;
+  for (const row of last.rows) {
+    const key = keyOf(row.imdb_id, row.season === '' ? null : +row.season);
+    delete Q.answers[key];                            // back in the quiz right away
+    const i = Q.queue.indexOf(row);
+    if (i >= 0) Q.queue.splice(i, 1);                 // not saved yet: just drop it
+    else {                                            // already saved: record an undo for the build
+      Q.queue.push({ ...row, answer: 'undo', stars: '', answered_at: nowIso() });
+      Q.withdrawn[key] = true;
+    }
   }
   store.set('answers', Q.answers); store.set('queue', Q.queue); store.set('withdrawn', Q.withdrawn);
   renderQuiz(); renderSeen(); scheduleSave(); statusLine();
@@ -853,13 +962,16 @@ async function flush() {
   const api = `/repos/${REPO.owner}/${REPO.name}/contents/${REPO.path}`;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
-      let sha, text = 'imdb_id,title,year,type,answer,answered_at\n';
+      let sha, text = QUIZ_COLS.join(',') + '\n';
       try {
         const cur = await gh('GET', `${api}?ref=${REPO.branch}&t=${Date.now()}`);
         sha = cur.sha; text = b64decode(cur.content);
       } catch (e) { if (e.status !== 404) throw e; }
       if (text && !text.endsWith('\n')) text += '\n';
-      text += batch.map(r => ['imdb_id', 'title', 'year', 'type', 'answer', 'answered_at'].map(k => csvCell(r[k])).join(',')).join('\n') + '\n';
+      // Rows follow the file's own header, so columns line up whatever their order.
+      const header = text.split(/\r?\n/, 1)[0].split(',').map(c => c.trim());
+      const cols = header.includes('imdb_id') ? header : QUIZ_COLS;
+      text += batch.map(r => cols.map(k => csvCell(r[k])).join(',')).join('\n') + '\n';
       try {
         await gh('PUT', api, { message: `Have I seen it?: ${batch.length} answer${batch.length > 1 ? 's' : ''}`, content: b64encode(text), sha, branch: REPO.branch });
         break;
@@ -885,13 +997,27 @@ async function setupQuiz(data) {
   try { Q.pool = await getJson('data/quiz.json'); } catch { Q.pool = []; }
   if (!Q.pool.length) { document.getElementById('seen-it').hidden = true; }
   // Forget local "undo" markers once the build no longer lists the title as seen.
-  const builtSeen = new Set(Q.seenData.map(a => a.id));
-  for (const id of Object.keys(Q.withdrawn)) if (!builtSeen.has(id) && !Q.queue.some(r => r.imdb_id === id)) delete Q.withdrawn[id];
+  const builtSeen = new Set(Q.seenData.flatMap(a => a.seasons ? a.seasons.map(n => keyOf(a.id, n)) : [a.id]));
+  for (const key of Object.keys(Q.withdrawn)) if (!builtSeen.has(key) && !Q.queue.some(r => r.imdb_id === key.split(':')[0])) delete Q.withdrawn[key];
   store.set('withdrawn', Q.withdrawn);
-  document.getElementById('quiz').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-answer]'); if (!btn) return;
-    answer(btn.closest('.rec').dataset.id, btn.dataset.answer);
+  const quizBox = document.getElementById('quiz');
+  quizBox.addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn || !quizBox.contains(btn)) return;
+    const id = btn.closest('.rec')?.dataset.id; if (!id) return;
+    if (btn.dataset.answer === 'rest') return answerRest(id);
+    const box = btn.closest('.answer'); if (!box) return;
+    const season = box.dataset.season === '' ? null : +box.dataset.season;
+    if (btn.dataset.stars) answer(id, season, 'seen', +btn.dataset.stars);
+    else if (btn.dataset.answer) answer(id, season, btn.dataset.answer);
   });
+  // Goodreads-style label for the star under the pointer.
+  const starLabel = (btn, text) => {
+    const scope = btn.closest('.season') || btn.closest('.rec');
+    const el = scope && scope.querySelector('.star-label'); if (el) el.textContent = text;
+  };
+  quizBox.addEventListener('mouseover', e => { const b = e.target.closest('button.star'); if (b) starLabel(b, STAR_LABELS[b.dataset.stars]); });
+  quizBox.addEventListener('mouseout', e => { const b = e.target.closest('button.star'); if (b) starLabel(b, ''); });
+  quizBox.addEventListener('focusin', e => { const b = e.target.closest('button.star'); if (b) starLabel(b, STAR_LABELS[b.dataset.stars]); });
   document.getElementById('token-save').addEventListener('click', async () => {
     const input = document.getElementById('token-input');
     const msg = document.getElementById('token-msg');
