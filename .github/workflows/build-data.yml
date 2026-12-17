@@ -48,6 +48,7 @@ jobs:
           mkdir -p _site/data
           cp index.html README.md _site/
           cp data/*.json data/*.csv _site/data/
+          cp -r data/search _site/data/
           touch _site/.nojekyll
 
       - name: Upload site

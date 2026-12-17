@@ -12,7 +12,9 @@ and hosted on **GitHub Pages**, the same way as
 
 - **What to watch next**: hand-picked recommendations based on my history
   (`data/recommendations.csv`), each with its IMDb rating and the titles that led to it.
-  Top picks come first.
+  Top picks come first. Picking a genre adds at least 25 series and 25 movies in it (where
+  IMDb has that many): the best-rated titles I haven't seen, with the titles from my history
+  that are most like each one.
 - **Pick up where you left off**: well-rated shows I haven't finished, with the next episode.
 - Hours per year, most-watched shows, hours by genre, the IMDb rating of what I watch,
   my own ratings vs. IMDb, movies by decade.
@@ -57,9 +59,12 @@ never recommended.
 Shows finished outside the synced history go in `data/finished_shows.csv`
 (`title`, `imdb_id`, `note`) so they drop off "Pick up where you left off".
 
-The **Have I seen it?** section at the bottom asks about popular IMDb titles that aren't
-in the history (`data/quiz.json`, rebuilt by the Action). Series are asked season by
-season. Each movie or season gets 1–5 stars (Goodreads-style: did not like it, it was ok,
+The **Have I seen it?** section at the bottom has a search box for any movie or series with
+enough IMDb votes (to log something just watched, or change an answer), and a list of popular
+and new IMDb titles that aren't in the history (`data/quiz.json`, rebuilt by the Action).
+A series gets one answer for the whole show, or opens with **Seasons** to answer season by
+season. The search data (`data/search/`) is built by the Action and published with the site,
+not committed. Each movie or season gets 1–5 stars (Goodreads-style: did not like it, it was ok,
 liked it, really liked it, it was amazing), which means "seen it", or **Not seen it**, or
 **Maybe (don't remember)**. Answers are appended to `data/quiz_answers.csv`
 (`imdb_id`, `title`, `year`, `type`, `season`, `answer` = `seen` / `not_seen` / `maybe`,

@@ -10,3 +10,6 @@ trakt-export*/
 
 __pycache__/
 .DS_Store
+
+# Search index and season files: built by the Action and published with the site, not committed
+data/search/

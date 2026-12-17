@@ -11,7 +11,11 @@ Reads  data/watch_history.csv, data/shows.csv, data/my_ratings.csv, data/recomme
 Writes data/dashboard.json  (plays, shows, movies, recommendations, pick-up-where-you-left-off)
        data/episodes.json   (every episode of every show you watched, with its IMDb rating)
        data/quiz.json       (popular IMDb titles not watched or answered yet, for the quiz;
-                             series are asked season by season)
+                             recent releases mixed in; series come with their seasons)
+       data/search/         (not committed; published with the site) titles.json, every movie
+                             and series with enough IMDb votes for the page's search, and
+                             seasons/NN.json, the seasons of each series, split by the last two
+                             digits of its ID
 
 IMDb data: https://developer.imdb.com/non-commercial-datasets/ (personal, non-commercial use).
 Only the standard library is needed.
@@ -21,6 +25,7 @@ import collections
 import csv
 import gzip
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -38,6 +43,24 @@ QUIZ_MIN_VOTES_SHOW = 50_000
 QUIZ_POOL_MOVIES = 800
 QUIZ_POOL_SHOWS = 400
 QUIZ_ANSWERS = ("seen", "not_seen", "maybe")
+QUIZ_RECENT_YEARS = 2                 # "recent" = released this year or in the two before
+QUIZ_RECENT_MIN_VOTES_MOVIE = 10_000
+QUIZ_RECENT_MIN_VOTES_SHOW = 3_000
+QUIZ_POOL_RECENT_MOVIES = 400
+QUIZ_POOL_RECENT_SHOWS = 200
+SEARCH_MIN_VOTES = 1_000              # titles in the page's search...
+SEARCH_RECENT_MIN_VOTES = 100         # ...or this many, if released this year or last
+SEARCH_TYPES = {"movie": "m", "tvMovie": "m", "tvSeries": "s", "tvMiniSeries": "s"}
+# Recommendations by genre: the hand-picked list first, then the best-rated titles on IMDb that
+# aren't watched yet, at least REC_PER_GENRE shows and REC_PER_GENRE movies per genre where IMDb
+# has that many (fewer-voted titles are let in, tier by tier, until it does).
+REC_GENRES = ["Action", "Adventure", "Animation", "Biography", "Comedy", "Crime", "Documentary", "Drama",
+              "Fantasy", "History", "Horror", "Music", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller",
+              "War", "Western"]
+REC_PER_GENRE = 25
+REC_MIN_RATING = 7.0
+REC_VOTE_TIERS = {"movie": [50_000, 20_000, 8_000], "show": [20_000, 8_000, 3_000]}
+REC_SKIP_GENRES = {"Family", "Reality-TV", "Talk-Show", "Game-Show", "News", "Adult", "Short"}   # kids' and unscripted TV
 MOVIE_TYPES = {"movie", "tvMovie", "video", "tvSpecial"}
 
 
@@ -150,28 +173,36 @@ def main():
     ratings = {}
     for row in tsv(args.imdb_dir / "title.ratings.tsv.gz"):
         ratings[row["tconst"]] = (float(row["averageRating"]), int(row["numVotes"]))
-    # Series popular enough for the quiz, which asks about them season by season.
-    popular = {t for t, (_, v) in ratings.items() if v >= QUIZ_MIN_VOTES_SHOW}
+    this_year = datetime.now(timezone.utc).year
 
-    # ---- 2. every episode of every show watched, and the seasons of popular series ----
+    # ---- 2. every episode of every show watched, and the seasons of every series ----
+    # Per season of any series with enough votes to be searchable: aired episodes (episodes
+    # with an IMDb rating), their average rating, and the first episode (for the season's year).
     log("Reading title.episode ...")
     episodes_by_show = collections.defaultdict(list)       # show tconst -> [(tconst, season, ep)]
     ep_lookup = {}                                          # (show, season, ep) -> tconst
-    pop_eps = collections.defaultdict(lambda: collections.defaultdict(list))         # show -> season -> [ep]
+    season_stats = {}                                       # (show, season) -> [aired, rating sum, first ep #, first ep]
     for row in tsv(args.imdb_dir / "title.episode.tsv.gz"):
         parent = row["parentTconst"]
         s, e = to_int(row["seasonNumber"]), to_int(row["episodeNumber"])
+        if (s or 0) > 0 and ratings.get(parent, (0, 0))[1] >= SEARCH_RECENT_MIN_VOTES:
+            st = season_stats.get((parent, s))
+            if st is None:
+                st = season_stats[(parent, s)] = [0, 0.0, 1 << 30, row["tconst"]]
+            r = ratings.get(row["tconst"])
+            if r:
+                st[0] += 1
+                st[1] += r[0]
+            if e is not None and e < st[2]:
+                st[2], st[3] = e, row["tconst"]
         if parent in show_ids:
             episodes_by_show[parent].append((row["tconst"], s, e))
             if s is not None and e is not None:
                 ep_lookup[(parent, s, e)] = row["tconst"]
             continue
-        if (s or 0) > 0:
-            if parent in seen_show_ids:
-                seen_show_eps[parent][s].append(row["tconst"])
-            if parent in popular:
-                pop_eps[parent][s].append(row["tconst"])
-    pop_ep_ids = {t for seasons in pop_eps.values() for eps in seasons.values() for t in eps}
+        if (s or 0) > 0 and parent in seen_show_ids:
+            seen_show_eps[parent][s].append(row["tconst"])
+    first_eps = {st[3] for st in season_stats.values() if st[0]}
     ep_year = {}
 
     # Fill in episode IDs that Trakt didn't have, by show + season + episode number.
@@ -197,20 +228,43 @@ def main():
     also_ids = also_csv_ids | set(quiz_seen)
     wanted = show_ids | movie_ids | all_episode_ids | also_ids | {r["imdb_id"] for r in recs_csv if nn(r.get("imdb_id"))}
     basics = {}
-    pool = {"movie": [], "show": []}
+    pool = {"movie": [], "show": [], "recent_movie": [], "recent_show": []}
+    search = []
+    rec_pool = []
     log("Reading title.basics ...")
     for row in tsv(args.imdb_dir / "title.basics.tsv.gz"):
         t = row["tconst"]
         if t in wanted:
             basics[t] = row
-        elif t in pop_ep_ids:
+        if t in first_eps:
             ep_year[t] = to_int(row["startYear"])
-        # Popular titles for the "Have I seen it?" quiz.
         tt = row["titleType"]
-        if row.get("isAdult") == "0" and tt in ("movie", "tvSeries", "tvMiniSeries"):
-            votes = ratings.get(t, (0, 0))[1]
-            if votes >= (QUIZ_MIN_VOTES_MOVIE if tt == "movie" else QUIZ_MIN_VOTES_SHOW):
-                pool["movie" if tt == "movie" else "show"].append(row)
+        if row.get("isAdult") != "0" or tt not in SEARCH_TYPES:
+            continue
+        rating, votes = ratings.get(t, (None, 0))
+        year = to_int(row["startYear"]) or 0
+        recent = year >= this_year - QUIZ_RECENT_YEARS
+        # Titles for the "Have I seen it?" quiz: the most-voted ever, plus recent releases.
+        if tt in ("movie", "tvSeries", "tvMiniSeries"):
+            kind = "movie" if tt == "movie" else "show"
+            if votes >= (QUIZ_MIN_VOTES_MOVIE if kind == "movie" else QUIZ_MIN_VOTES_SHOW):
+                pool[kind].append(row)
+            if recent and votes >= (QUIZ_RECENT_MIN_VOTES_MOVIE if kind == "movie" else QUIZ_RECENT_MIN_VOTES_SHOW):
+                pool["recent_" + kind].append(row)
+        # Candidates for recommendations by genre.
+        if tt in ("movie", "tvSeries", "tvMiniSeries") and rating and rating >= REC_MIN_RATING:
+            kind = "movie" if tt == "movie" else "show"
+            genres = (nn(row["genres"]) or "").split(",")
+            if votes >= REC_VOTE_TIERS[kind][-1] and not REC_SKIP_GENRES & set(genres):
+                rec_pool.append({"id": t, "title": row["primaryTitle"], "year": year or None, "type": kind,
+                                 "endYear": to_int(row["endYear"]), "genres": [g for g in genres if g],
+                                 "runtime": to_int(row["runtimeMinutes"]), "rating": rating, "votes": votes})
+        # Titles for the page's search.
+        if votes >= SEARCH_MIN_VOTES or (votes >= SEARCH_RECENT_MIN_VOTES and year >= this_year - 1):
+            entry = [t, row["primaryTitle"], year or None, SEARCH_TYPES[tt], rating, votes, to_int(row["endYear"])]
+            if norm(row["originalTitle"]) != norm(row["primaryTitle"]):
+                entry.append(row["originalTitle"])
+            search.append(entry)
         if rec_keys and row["titleType"] in SHOW_TYPES | MOVIE_TYPES:
             for k in {norm(row["primaryTitle"]), norm(row["originalTitle"])}:
                 if k in rec_keys:
@@ -398,6 +452,70 @@ def main():
         })
     for msg in problems:
         log("recommendations:", msg)
+    for r in out_recs:
+        r["curated"] = True
+
+    # ---- recommendations by genre, from IMDb ----
+    # "Because": the titles from the history (and seen before) that share the most genres with
+    # the pick, favoring the same kind (series or movie), the most watched and the best rated.
+    taste = []
+    for sh in out_shows:
+        if sh["id"] and sh["watched"] >= 3:
+            taste.append((sh["title"], "show", set(sh["genres"]), min(5.0, math.log2(1 + sh["watched"])), sh["rating"] or 0))
+    for m in out_movies:
+        if m["id"]:
+            taste.append((m["title"], "movie", set(m["genres"]), 1.0, m["rating"] or 0))
+    for a in out_also:
+        stars = a.get("stars") or 0
+        taste.append((a["title"], a["type"], set(a.get("genres") or []), 1.0 + max(0.0, stars - 3), a.get("rating") or 0))
+    seen_rec_ids = {r["id"] for r in out_recs if r["id"]}
+    seen_rec_titles = {norm(r["title"]) for r in out_recs}
+
+    def because(c):
+        g = set(c["genres"])
+        need = min(2, len(g))
+        scored = []
+        for title, kind, tg, weight, rating in taste:
+            overlap = len(g & tg)
+            if overlap >= need and overlap:
+                scored.append((overlap * 3 + (1 if kind == c["type"] else 0) + weight / 2 + rating / 10, title))
+        scored.sort(reverse=True)
+        picks = []
+        for _, title in scored:
+            if title not in picks:
+                picks.append(title)
+            if len(picks) == 3:
+                break
+        return ", ".join(picks)
+
+    def score(c):   # IMDb rating, pulled toward 6.9 when votes are few
+        m = 25_000 if c["type"] == "movie" else 10_000
+        return (c["votes"] * c["rating"] + m * 6.9) / (c["votes"] + m)
+
+    candidates = [c for c in rec_pool if c["id"] not in watched_ids and c["id"] not in seen_rec_ids
+                  and norm(c["title"]) not in seen_rec_titles and norm(c["title"]) not in watched_titles]
+    for c in candidates:
+        c["score"] = round(score(c), 3)
+    auto, short = {}, []
+    for genre in REC_GENRES:
+        for kind in ("show", "movie"):
+            chosen = []
+            for floor in REC_VOTE_TIERS[kind]:
+                pool_g = sorted((c for c in candidates if c["type"] == kind and genre in c["genres"] and c["votes"] >= floor),
+                                key=lambda c: -c["score"])
+                chosen = pool_g[:REC_PER_GENRE]
+                if len(chosen) >= REC_PER_GENRE:
+                    break
+            if len(chosen) < REC_PER_GENRE:
+                short.append(f"{genre} {kind}s: {len(chosen)}")
+            for c in chosen:
+                auto[c["id"]] = c
+    for c in sorted(auto.values(), key=lambda c: -c["score"]):
+        out_recs.append({"title": c["title"], "year": c["year"], "type": c["type"], "id": c["id"],
+                         "because": because(c), "why": "", "rating": c["rating"], "votes": c["votes"],
+                         "genres": c["genres"], "runtime": c["runtime"], "endYear": c["endYear"],
+                         "top": False, "curated": False, "score": c["score"]})
+    log(f"Recommendations by genre: {len(auto)} from IMDb" + (f"; fewer than {REC_PER_GENRE} for " + ", ".join(short) if short else ""))
 
     # ---- pick up where you left off ----
     # Unfinished, well-rated shows that are still "live": watched in the past three years,
@@ -411,8 +529,13 @@ def main():
     dashboard = {
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "plays": out_plays, "shows": out_shows, "movies": out_movies, "myRatings": out_my,
-        "recommendations": out_recs, "alsoWatched": out_also,
+        "recommendations": out_recs, "recGenres": REC_GENRES, "alsoWatched": out_also,
         "quizAnswered": len(quiz_latest),
+        # Every current answer (key: title ID, or ID:S<season>) and the titles in the synced
+        # history, so the page's search can show what's already known about a title.
+        "quizAnswers": {(t if s is None else f"{t}:S{s}"): [r["answer"], to_int(r.get("stars"))]
+                        for (t, s), r in quiz_latest.items()},
+        "historyIds": sorted(show_ids | movie_ids),
         "continueWatching": [{"title": s["title"], "id": s["id"], "watched": s["watched"], "aired": s["aired"],
                               "last": s["last"], "rating": s["rating"], "nextUp": s["nextUp"]} for s in cont],
     }
@@ -427,15 +550,13 @@ def main():
     rated_or_watched = show_ids | movie_ids | also_csv_ids | rated_ids
     known_titles = {(norm(r["title"]), to_int(r.get("year"))) for r in my_ratings + also_csv}
 
-    def seasons_of(t):
-        out = []
-        for s in sorted(pop_eps.get(t, {})):
-            aired = [e for e in pop_eps[t][s] if e in ratings]
-            if aired:
-                years = [ep_year[e] for e in aired if ep_year.get(e)]
-                out.append({"n": s, "year": min(years) if years else None, "eps": len(aired),
-                            "r": round(sum(ratings[e][0] for e in aired) / len(aired), 1)})
-        return out
+    seasons_by_show = collections.defaultdict(list)
+    for (show, n), st in season_stats.items():
+        if st[0]:
+            seasons_by_show[show].append({"n": n, "year": ep_year.get(st[3]), "eps": st[0],
+                                          "r": round(st[1] / st[0], 1)})
+    for v in seasons_by_show.values():
+        v.sort(key=lambda x: x["n"])
 
     def pick(rows, n, kind):
         rows = [r for r in rows if r["tconst"] not in rated_or_watched
@@ -447,42 +568,62 @@ def main():
         rows.sort(key=lambda r: ratings[r["tconst"]][1], reverse=True)
         out = []
         for r in rows:
-            item = {"row": r}
             if kind == "show":
-                all_seasons = seasons_of(r["tconst"])
-                item["seasons"] = [x for x in all_seasons if x["n"] not in quiz_answered.get(r["tconst"], ())]
-                item["seasonsTotal"] = len(all_seasons)
-                if not item["seasons"]:
+                answered = quiz_answered.get(r["tconst"], ())
+                if not [x for x in seasons_by_show.get(r["tconst"], []) if x["n"] not in answered]:
                     continue
-            out.append(item)
+            out.append(r)
             if len(out) >= n:
                 break
         return out
 
-    movies_q, shows_q = pick(pool["movie"], QUIZ_POOL_MOVIES, "movie"), pick(pool["show"], QUIZ_POOL_SHOWS, "show")
-    quiz = []
-    while movies_q or shows_q:          # two movies, then one show
-        for src, k in ((movies_q, 2), (shows_q, 1)):
-            for _ in range(k):
-                if src:
-                    item = src.pop(0)
-                    r = item["row"]
-                    rating, votes = ratings[r["tconst"]]
-                    genres = nn(r["genres"])
-                    q = {"id": r["tconst"], "title": r["primaryTitle"],
-                         "type": "movie" if r["titleType"] == "movie" else "show",
-                         "year": to_int(r["startYear"]), "endYear": to_int(r["endYear"]),
-                         "rating": rating, "votes": votes,
-                         "genres": genres.split(",") if genres else [],
-                         "runtime": to_int(r["runtimeMinutes"])}
-                    if "seasons" in item:
-                        q["seasons"], q["seasonsTotal"] = item["seasons"], item["seasonsTotal"]
-                    quiz.append(q)
+    queues = {
+        "movie": pick(pool["movie"], QUIZ_POOL_MOVIES, "movie"),
+        "show": pick(pool["show"], QUIZ_POOL_SHOWS, "show"),
+        "recent_movie": pick(pool["recent_movie"], QUIZ_POOL_RECENT_MOVIES, "movie"),
+        "recent_show": pick(pool["recent_show"], QUIZ_POOL_RECENT_SHOWS, "show"),
+    }
+    quiz, used = [], set()
+    cycle = ["recent_movie", "movie", "recent_show", "movie", "recent_movie", "show"]
+    while any(queues.values()):
+        for name in cycle:
+            q = queues[name]
+            while q and q[0]["tconst"] in used:
+                q.pop(0)
+            if not q:
+                continue
+            r = q.pop(0)
+            used.add(r["tconst"])
+            rating, votes = ratings[r["tconst"]]
+            genres = nn(r["genres"])
+            item = {"id": r["tconst"], "title": r["primaryTitle"],
+                    "type": "movie" if r["titleType"] == "movie" else "show",
+                    "year": to_int(r["startYear"]), "endYear": to_int(r["endYear"]),
+                    "rating": rating, "votes": votes,
+                    "genres": genres.split(",") if genres else [],
+                    "runtime": to_int(r["runtimeMinutes"]), "recent": name.startswith("recent")}
+            if item["type"] == "show":
+                item["seasons"] = seasons_by_show.get(r["tconst"], [])
+            quiz.append(item)
     with open(DATA / "quiz.json", "w", encoding="utf-8") as f:
         json.dump(quiz, f, ensure_ascii=False, separators=(",", ":"))
-    n_seasons = sum(len(q.get("seasons", ())) for q in quiz)
-    log(f"Quiz: {len(quiz)} titles in the pool ({n_seasons} seasons); {len(quiz_latest)} answers "
+    log(f"Quiz: {len(quiz)} titles in the pool ({sum(q['recent'] for q in quiz)} recent); {len(quiz_latest)} answers "
         f"({len(quiz_seen)} titles seen)")
+
+    # ---- the page's search: titles, and the seasons of each series, split into small files ----
+    out_dir = DATA / "search"
+    (out_dir / "seasons").mkdir(parents=True, exist_ok=True)
+    search.sort(key=lambda e: -e[5])
+    with open(out_dir / "titles.json", "w", encoding="utf-8") as f:
+        json.dump(search, f, ensure_ascii=False, separators=(",", ":"))
+    shards = collections.defaultdict(dict)
+    for e in search:
+        if e[3] == "s" and e[0] in seasons_by_show:
+            shards[e[0][-2:]][e[0]] = [[x["n"], x["year"], x["eps"], x["r"]] for x in seasons_by_show[e[0]]]
+    for k in (f"{i:02d}" for i in range(100)):
+        with open(out_dir / "seasons" / f"{k}.json", "w", encoding="utf-8") as f:
+            json.dump(shards.get(k, {}), f, ensure_ascii=False, separators=(",", ":"))
+    log(f"Search: {len(search)} titles, seasons for {sum(len(v) for v in shards.values())} series")
 
     rated = sum(1 for p in out_plays if p["r"] is not None)
     log(f"Plays with an IMDb rating: {rated}/{len(out_plays)}; shows: {len(out_shows)}; movies: {len(out_movies)}; "

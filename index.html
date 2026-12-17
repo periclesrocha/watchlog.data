@@ -119,32 +119,53 @@
   }
   .download-link:hover { border-color: var(--accent2); }
   /* Have I seen it? */
-  .quiz { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
-  .quiz .rec { transition: opacity .25s ease, transform .25s ease; }
-  .quiz .rec.leaving, .quiz .season.leaving { opacity: 0; transform: scale(.96); }
-  .quiz button, .setup button, .linkish {
-    font: inherit; font-size: 0.85rem; border-radius: 10px; padding: 8px 12px; cursor: pointer;
-    border: 1px solid var(--card-border); background: #1d263a; color: var(--text);
-  }
-  .quiz .answer { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 6px; }
-  .quiz .star-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+  .qsearch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; }
+  .qsearch input { flex: 1; min-width: 240px; max-width: 560px; background: var(--card-bg); color: var(--text);
+    border: 1px solid var(--card-border); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 0.92rem; }
+  .qsearch input:focus { outline: none; border-color: var(--accent2); }
+  .qsub { font-size: 0.85rem; color: var(--muted); font-weight: 600; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .qlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); column-gap: 28px;
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 2px 16px; }
+  .qlist:empty { display: none; }
+  .qlist .note { padding: 10px 0; }
+  .qrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
+    padding: 7px 0; border-bottom: 1px solid #222c42; transition: opacity .2s ease; }
+  .qrow.leaving { opacity: 0; }
+  .qname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 0.92rem; }
+  .qname a { color: var(--text); text-decoration: none; }
+  .qname a:hover { color: var(--accent2); }
+  .qname .year { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+  .qmeta { color: var(--muted); font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qmeta .rating { font-size: 0.76rem; font-weight: 600; }
+  .slabel { color: var(--star); margin-left: 6px; }
+  .qctl { display: flex; align-items: center; gap: 6px; }
   /* Stars are laid out 5..1 and reversed, so hovering one lights it and every star before it. */
-  .quiz .stars { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; }
-  .quiz .stars button { background: none; border: none; padding: 0 2px; font-size: 1.6rem; line-height: 1; color: #3a4560; }
-  .quiz .stars button:hover, .quiz .stars button:hover ~ button, .quiz .stars button:focus-visible,
-  .quiz .stars button:focus-visible ~ button { color: var(--star); }
-  .quiz .star-label { color: var(--muted); font-size: 0.8rem; }
-  .quiz .alt { display: flex; gap: 8px; }
-  .quiz .alt button { flex: 1 1 auto; font-weight: 600; white-space: nowrap; }
-  .quiz .alt button:hover { border-color: var(--muted); }
-  .quiz .seasons { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; margin: 2px -4px 0; padding: 0 4px; }
-  .quiz .season { border-top: 1px solid var(--card-border); padding: 8px 0 6px; transition: opacity .2s ease, transform .2s ease; }
-  .quiz .season .label { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; }
-  .quiz .season .label .muted { font-size: 0.78rem; }
-  .quiz .season .answer { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-top: 4px; }
-  .quiz .season .stars button { font-size: 1.35rem; }
-  .quiz .season .alt button { flex: 0 0 auto; padding: 5px 10px; font-size: 0.78rem; }
-  .quiz .rest { align-self: flex-start; margin-top: 6px; }
+  .qctl .stars { display: inline-flex; flex-direction: row-reverse; }
+  .qctl .stars button { background: none; border: none; padding: 0 1px; font-size: 1.25rem; line-height: 1; color: #3a4560; cursor: pointer; }
+  .qctl .stars button:hover, .qctl .stars button:hover ~ button, .qctl .stars button:focus-visible,
+  .qctl .stars button:focus-visible ~ button { color: var(--star); }
+  .qctl .stars.has button.on { color: #b08d12; }
+  .qb, .qexp { font: inherit; font-size: 0.75rem; font-weight: 600; padding: 4px 9px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--card-border); background: #1d263a; color: var(--text); white-space: nowrap; }
+  .qb:hover { border-color: var(--muted); }
+  .qb.on { border-color: var(--accent2); color: var(--accent2); }
+  .qexp { background: none; color: var(--accent2); border-color: transparent; padding: 4px 4px; }
+  .qexp:hover { border-color: var(--card-border); }
+  .qstate { margin-left: 8px; font-size: 0.7rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--card-border); color: var(--muted); font-weight: 500; vertical-align: 1px; }
+  .qstate.seen { color: #b8f0eb; border-color: #1f6b68; }
+  .qstate.hist { color: #a9cbf5; border-color: #2a4a75; }
+  .badge.new { color: #1a1200; background: #58d1c9; border-color: #58d1c9; font-weight: 700; margin-left: 6px; font-size: 0.66rem; padding: 0 6px; vertical-align: 2px; }
+  .qseasons { grid-column: 1 / -1; display: flex; flex-direction: column; margin: 4px 0 2px 6px; padding-left: 10px;
+    border-left: 2px solid var(--card-border); max-height: 330px; overflow-y: auto; }
+  .qseason { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0; }
+  .qseason .sn { font-weight: 700; font-size: 0.82rem; }
+  .genres { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .genres button { font: inherit; font-size: 0.78rem; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    background: var(--card-bg); color: var(--muted); border: 1px solid var(--card-border); }
+  .genres button .n { opacity: .6; margin-left: 4px; font-size: 0.7rem; }
+  .genres button.active { color: var(--text); border-color: var(--accent2); }
+  .genres button:hover { color: var(--text); }
+  .rec-note { margin: -2px 2px 12px; }
   .badge.top { color: #1a1200; background: var(--star); border-color: var(--star); font-weight: 700; }
   .rec.top-pick { border-color: #6b5a14; }
   .mystars { color: var(--star); letter-spacing: 1px; white-space: nowrap; }
@@ -194,6 +215,8 @@
       <button data-filter="movie">Movies</button>
     </div>
   </div>
+  <div class="genres" id="rec-genres"></div>
+  <p class="note rec-note" id="rec-note"></p>
   <div class="recs" id="recs"></div>
 </section>
 
@@ -276,7 +299,7 @@
 <section class="section" id="seen-it">
   <div class="section-header">
     <h2>Have I seen it?</h2>
-    <span class="hint">Popular titles on IMDb that aren't in my history, series season by season. Stars mean I've seen it (Goodreads-style, 1–5); <b>Not seen it</b> and <b>Maybe</b> mean it won't be asked again.</span>
+    <span class="hint">Stars mean I've seen it (1–5, Goodreads-style). <b>Not seen it</b> and <b>Maybe</b> (don't remember) aren't asked again. Series: answer for the whole show, or open <b>Seasons</b> to answer one at a time.</span>
   </div>
   <div class="setup" id="quiz-gate" hidden>
     Answering is for the site owner: answers are written to this site's GitHub repo, and only a token that can edit the repo can do that.
@@ -294,7 +317,15 @@
     <p class="small" id="token-msg"></p>
   </div>
   <div class="quiz-status" id="quiz-status"></div>
-  <div class="quiz" id="quiz"></div>
+  <div id="quiz-wrap" hidden>
+    <div class="qsearch">
+      <input id="q-search" type="search" placeholder="Log anything: search for a movie or show…" autocomplete="off" spellcheck="false" />
+      <span class="hint" id="q-search-hint"></span>
+    </div>
+    <div class="qlist" id="q-results"></div>
+    <h3 class="qsub">Popular and new titles</h3>
+    <div class="qlist" id="quiz"></div>
+  </div>
 </section>
 
 <section class="section" id="seen-before">
@@ -408,7 +439,7 @@ async function main() {
   document.getElementById('meta').textContent =
     `${plays.length.toLocaleString()} plays tracked · IMDb ratings as of ${gen.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`;
 
-  renderRecommendations(recommendations);
+  renderRecommendations(recommendations, data.recGenres || []);
   renderContinue(continueWatching);
 
   // ---- Hours watched per year (TV vs movies) ----
@@ -627,11 +658,18 @@ async function main() {
   });
 }
 
-function renderRecommendations(recs) {
+// "All genres" shows the hand-picked list; a genre adds the best-rated unseen titles on IMDb.
+function renderRecommendations(recs, genres) {
   const box = document.getElementById('recs');
-  const draw = filter => {
-    const list = recs.filter(r => filter === 'all' || r.type === filter)
-      .sort((a, b) => (b.top - a.top) || (b.rating || 0) - (a.rating || 0));
+  const state = { type: 'all', genre: '' };
+  const inGenre = r => !state.genre || (r.genres || []).includes(state.genre);
+  const draw = () => {
+    const list = recs.filter(r => (state.type === 'all' || r.type === state.type) && inGenre(r) && (state.genre || r.curated))
+      .sort((a, b) => (b.top - a.top) || (b.curated - a.curated)
+        || (a.curated ? (b.rating || 0) - (a.rating || 0) : (b.score || 0) - (a.score || 0)));
+    document.getElementById('rec-note').textContent = state.genre
+      ? `${list.length} ${state.type === 'show' ? 'series' : state.type === 'movie' ? 'movies' : 'titles'} in ${state.genre}: my picks first, then the best-rated on IMDb that I haven't seen.`
+      : 'My hand-picked list. Pick a genre for more, from the best-rated titles on IMDb that I haven’t seen.';
     box.innerHTML = list.map(r => `
       <div class="rec${r.top ? ' top-pick' : ''}">
         <div class="top">
@@ -645,15 +683,25 @@ function renderRecommendations(recs) {
           ${(r.genres || []).map(g => `<span class="badge">${escapeHtml(g)}</span>`).join('')}
           ${r.runtime ? `<span class="badge">${r.runtime} min${r.type === 'show' ? '/ep' : ''}</span>` : ''}
         </div>
-        <p class="why">${escapeHtml(r.why)}</p>
-        <p class="because">Because I watched ${escapeHtml(r.because)}</p>
-      </div>`).join('') || '<p class="note">No recommendations yet: add some to data/recommendations.csv.</p>';
+        ${r.why ? `<p class="why">${escapeHtml(r.why)}</p>` : ''}
+        ${r.because ? `<p class="because">Because I watched ${escapeHtml(r.because)}</p>` : ''}
+      </div>`).join('') || '<p class="note">Nothing here yet.</p>';
   };
+  const counts = g => recs.filter(r => (state.type === 'all' || r.type === state.type) && (r.genres || []).includes(g)).length;
+  const drawGenres = () => {
+    document.getElementById('rec-genres').innerHTML =
+      `<button data-genre="" class="${state.genre ? '' : 'active'}">All genres</button>` +
+      genres.map(g => `<button data-genre="${escapeHtml(g)}" class="${state.genre === g ? 'active' : ''}">${escapeHtml(g)}<span class="n">${counts(g)}</span></button>`).join('');
+  };
+  document.getElementById('rec-genres').addEventListener('click', e => {
+    const b = e.target.closest('button[data-genre]'); if (!b) return;
+    state.genre = b.dataset.genre; drawGenres(); draw();
+  });
   document.querySelectorAll('#rec-tabs button').forEach(btn => btn.addEventListener('click', () => {
     document.querySelectorAll('#rec-tabs button').forEach(b => b.classList.toggle('active', b === btn));
-    draw(btn.dataset.filter);
+    state.type = btn.dataset.filter; drawGenres(); draw();
   }));
-  draw('all');
+  drawGenres(); draw();
 }
 
 function renderContinue(list) {
@@ -748,7 +796,12 @@ const store = {
   del(k) { try { localStorage.removeItem('watchlog.' + k); } catch { /* storage unavailable */ } }
 };
 const Q = { pool: [], seenData: [], answers: store.get('answers', {}), queue: store.get('queue', []), withdrawn: store.get('withdrawn', {}),
-            last: null, timer: null, saving: false };
+            last: null, timer: null, saving: false,
+            titles: new Map(),     // every title on screen (quiz or search), by IMDb ID
+            built: {},             // answers already built into the data: key -> [answer, stars]
+            history: new Set(),    // titles in the synced streaming history
+            expanded: new Set(),   // series opened to answer season by season
+            index: null, results: [], shards: {} };
 
 function b64encode(str) {
   const bytes = new TextEncoder().encode(str);
@@ -794,53 +847,90 @@ function statusLine(extra = '') {
 const STAR_LABELS = ['', 'did not like it', 'it was ok', 'liked it', 'really liked it', 'it was amazing'];
 const keyOf = (id, season) => season == null ? id : `${id}:S${season}`;
 const nowIso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-// Seasons of a series still to answer: none once the whole series has an answer.
-const remainingSeasons = t => Q.answers[t.id] ? [] : (t.seasons || []).filter(s => !Q.answers[keyOf(t.id, s.n)]);
-const isOpen = t => t.type === 'show' ? remainingSeasons(t).length > 0 : !Q.answers[t.id];
 
-function answerHtml(season, compact) {
-  const stars = [5, 4, 3, 2, 1].map(n => `<button class="star" data-stars="${n}" title="${n} star${n > 1 ? 's' : ''}: ${STAR_LABELS[n]}"
-    aria-label="Seen it: ${n} star${n > 1 ? 's' : ''}, ${STAR_LABELS[n]}">&#9733;</button>`).join('');
-  const alt = `<div class="alt">
-      <button class="not" data-answer="not_seen">Not seen it</button>
-      <button class="maybe" data-answer="maybe" title="Maybe (don't remember)">${compact ? 'Maybe' : 'Maybe (don’t remember)'}</button>
-    </div>`;
-  return compact
-    ? `<div class="answer" data-season="${season ?? ''}"><span class="stars">${stars}</span>${alt}</div>`
-    : `<div class="answer" data-season=""><div class="star-row"><span class="stars">${stars}</span><span class="star-label"></span></div>${alt}</div>`;
+// What's known about a title or season: an answer given here (not yet built), or one already built.
+function answerOf(id, season) {
+  const key = keyOf(id, season);
+  const a = Q.answers[key];
+  if (a) return { answer: a.answer, stars: a.stars || null };
+  if (Q.withdrawn[key]) return null;
+  const b = Q.built[key];
+  return b ? { answer: b[0], stars: b[1] || null } : null;
+}
+// A season's answer, or the whole series' when the season has none of its own.
+const seasonAnswer = (t, n) => answerOf(t.id, n) || answerOf(t.id, null);
+// Still to answer: a movie with no answer, or a series with a season that has none.
+function isOpen(t) {
+  if (answerOf(t.id, null)) return false;
+  return t.type === 'show' && t.seasons && t.seasons.length ? t.seasons.some(s => !answerOf(t.id, s.n)) : true;
 }
 
-function seasonLabel(t, s) {
-  const name = (t.seasonsTotal === 1 && s.n === 1) ? 'The whole series' : `Season ${s.n}`;
-  const bits = [s.year, s.eps ? `${s.eps} ep${s.eps > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-  return `<div class="label"><span><b>${name}</b> <span class="muted">${bits}</span></span>
-    <span class="star-label"></span>${s.r != null ? `<span class="rating" title="Average IMDb rating of its episodes"><span class="star">&#9733;</span> ${s.r.toFixed(1)}</span>` : ''}</div>`;
+function stateHtml(a) {
+  if (!a) return '';
+  if (a.answer === 'seen') return `<span class="qstate seen">${a.stars ? '&#9733;'.repeat(a.stars) : 'Seen'}</span>`;
+  return `<span class="qstate">${a.answer === 'maybe' ? 'Maybe' : 'Not seen'}</span>`;
+}
+// One-line summary of a series: its whole-show answer, or what its seasons add up to.
+function showState(t) {
+  const whole = answerOf(t.id, null);
+  const per = (t.seasons || []).map(s => [s.n, answerOf(t.id, s.n)]).filter(([, a]) => a);
+  if (!per.length) return stateHtml(whole);
+  const seen = per.filter(([, a]) => a.answer === 'seen');
+  if (!seen.length) return stateHtml(per[0][1]);
+  const stars = seen.map(([, a]) => a.stars).filter(Boolean);
+  const avg = stars.length ? Math.round(stars.reduce((x, y) => x + y, 0) / stars.length) : 0;
+  return `<span class="qstate seen">${seasonsText(seen.map(([n]) => n), t.seasons.length).replace(/^Seasons? /, 'S')}${avg ? ' ' + '&#9733;'.repeat(avg) : ''}</span>`;
+}
+
+function controlsHtml(a) {
+  const on = a && a.answer === 'seen' ? (a.stars || 0) : 0;
+  const stars = [5, 4, 3, 2, 1].map(n => `<button data-stars="${n}" class="${n <= on ? 'on' : ''}" title="Seen it: ${n} star${n > 1 ? 's' : ''}, ${STAR_LABELS[n]}"
+    aria-label="Seen it, ${n} star${n > 1 ? 's' : ''}: ${STAR_LABELS[n]}">&#9733;</button>`).join('');
+  return `<span class="stars${on ? ' has' : ''}">${stars}</span>
+    <button class="qb${a && a.answer === 'not_seen' ? ' on' : ''}" data-answer="not_seen">Not seen it</button>
+    <button class="qb${a && a.answer === 'maybe' ? ' on' : ''}" data-answer="maybe" title="Maybe (don't remember)">Maybe</button>`;
+}
+
+function rowHtml(t, inSearch) {
+  const show = t.type === 'show';
+  const years = `${t.year || ''}${show && t.endYear && t.endYear !== t.year ? '–' + t.endYear : show && t.year && !t.endYear ? '–' : ''}`;
+  const n = show && t.seasons ? t.seasons.length : 0;
+  const meta = [show ? 'Series' : 'Movie', n > 1 ? `${n} seasons` : '', ...(t.genres || []).slice(0, 2)].filter(Boolean).join(' · ');
+  const hist = Q.history.has(t.id) ? '<span class="qstate hist">In my history</span>' : '';
+  const state = inSearch ? (show ? showState(t) : stateHtml(answerOf(t.id, null))) || hist : '';
+  const open = show && Q.expanded.has(t.id);
+  const canExpand = show && (t.seasons === undefined || n > 1);
+  // Broad controls answer the whole series (the seasons not answered yet, if some are).
+  const broad = show ? (answerOf(t.id, null) || null) : answerOf(t.id, null);
+  return `<div class="qrow" data-id="${escapeHtml(t.id)}">
+    <div class="qt">
+      <div class="qname"><a href="${imdbUrl(t.id)}" target="_blank" rel="noopener">${escapeHtml(t.title)}</a>
+        <span class="year">${years}</span>${t.recent ? '<span class="badge new">NEW</span>' : ''}${state}</div>
+      <div class="qmeta">${escapeHtml(meta)} · ${ratingHtml(t.rating, t.votes)}<span class="slabel"></span></div>
+    </div>
+    <div class="qctl" data-season="">${controlsHtml(inSearch ? broad : null)}${canExpand
+      ? `<button class="qexp" data-act="expand" aria-expanded="${open}">Seasons ${open ? '&#9662;' : '&#9656;'}</button>` : ''}</div>
+    ${open ? seasonsHtml(t) : ''}
+  </div>`;
+}
+
+function seasonsHtml(t) {
+  if (t.seasons === undefined) return '<div class="qseasons"><span class="note">Loading seasons…</span></div>';
+  if (!t.seasons.length) return '<div class="qseasons"><span class="note">IMDb has no season list for this one; answer for the whole series.</span></div>';
+  return `<div class="qseasons">${t.seasons.map(s => `
+    <div class="qseason" data-season="${s.n}">
+      <span class="sn">S${s.n}</span>
+      <span class="qmeta">${[s.year, s.eps ? `${s.eps} ep${s.eps > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}${s.r != null
+        ? ` · <span class="rating"><span class="star">&#9733;</span> ${s.r.toFixed(1)}</span>` : ''}<span class="slabel"></span></span>
+      <div class="qctl" data-season="${s.n}">${controlsHtml(seasonAnswer(t, s.n))}</div>
+    </div>`).join('')}</div>`;
 }
 
 function renderQuiz() {
   const box = document.getElementById('quiz');
   const items = Q.pool.filter(isOpen).slice(0, QUIZ_SIZE);
-  if (!items.length) { box.innerHTML = '<p class="note">That’s everything for now. More titles show up after the next rebuild.</p>'; return; }
-  box.innerHTML = items.map(t => {
-    const head = `
-      <div class="top">
-        <h3><a href="${imdbUrl(t.id)}" target="_blank" rel="noopener">${escapeHtml(t.title)}</a>
-          <span class="year">${t.year || ''}${t.type === 'show' && t.endYear && t.endYear !== t.year ? '–' + t.endYear : ''}</span></h3>
-        ${ratingHtml(t.rating, t.votes)}
-      </div>
-      <div class="badges">
-        <span class="badge ${t.type}">${t.type === 'show' ? 'Series' : 'Movie'}</span>
-        ${t.type === 'show' && t.seasonsTotal > 1 ? `<span class="badge">${t.seasonsTotal} seasons</span>` : ''}
-        ${(t.genres || []).slice(0, 3).map(g => `<span class="badge">${escapeHtml(g)}</span>`).join('')}
-      </div>`;
-    if (t.type !== 'show') return `<div class="rec" data-id="${escapeHtml(t.id)}">${head}${answerHtml(null, false)}</div>`;
-    const rem = remainingSeasons(t);
-    const started = rem.length < (t.seasons || []).length;
-    return `<div class="rec" data-id="${escapeHtml(t.id)}">${head}
-      <div class="seasons">${rem.map(s => `<div class="season" data-season="${s.n}">${seasonLabel(t, s)}${answerHtml(s.n, true)}</div>`).join('')}</div>
-      ${rem.length > 1 ? `<button class="linkish rest" data-answer="rest">${started ? 'Haven’t seen the rest' : 'Haven’t seen any of it'}</button>` : ''}
-    </div>`;
-  }).join('');
+  box.innerHTML = items.length ? items.map(t => rowHtml(t, false)).join('')
+    : '<p class="note">That’s everything for now. More titles show up after the next rebuild.</p>';
 }
 
 function starsHtml(v) {
@@ -895,42 +985,45 @@ function renderSeen() {
 }
 
 function answerRow(t, season, ans, stars, at) {
-  Q.answers[keyOf(t.id, season)] = { answer: ans, stars: stars ?? null, season, seasonsTotal: t.seasonsTotal,
-                                     title: t.title, year: t.year, type: t.type, rating: t.rating, votes: t.votes, at };
+  const key = keyOf(t.id, season);
+  delete Q.withdrawn[key];
+  Q.answers[key] = { answer: ans, stars: stars ?? null, season, seasonsTotal: t.seasons ? t.seasons.length : null,
+                     title: t.title, year: t.year, type: t.type, rating: t.rating, votes: t.votes, at };
   return { imdb_id: t.id, title: t.title, year: t.year ?? '', type: t.type, season: season ?? '', answer: ans, stars: stars ?? '', answered_at: at };
 }
 
-function record(rows, label, leavingEl) {
+function record(rows, label, id) {
   Q.queue.push(...rows);
   Q.last = { label, rows };
-  store.set('answers', Q.answers); store.set('queue', Q.queue);
-  if (leavingEl) leavingEl.classList.add('leaving');
-  setTimeout(() => { renderQuiz(); renderSeen(); }, 220);
+  store.set('answers', Q.answers); store.set('queue', Q.queue); store.set('withdrawn', Q.withdrawn);
+  // A quiz row that has nothing left to answer fades out; search results stay, showing the answer.
+  const t = Q.titles.get(id);
+  const row = document.querySelector(`#quiz .qrow[data-id="${CSS.escape(id)}"]`);
+  if (row && t && !isOpen(t)) row.classList.add('leaving');
+  renderResults();
+  setTimeout(() => { renderQuiz(); renderSeen(); }, row && t && !isOpen(t) ? 200 : 0);
   scheduleSave();
   statusLine();
 }
 
-// One answer: a movie, or one season of a series. Stars mean "seen it".
+// season: a season number, or null for a movie / the whole series.
 function answer(id, season, ans, stars) {
-  const t = Q.pool.find(x => x.id === id);
+  const t = Q.titles.get(id);
   if (!t) return;
   const at = nowIso();
-  const row = answerRow(t, season, ans, stars, at);
-  const card = document.querySelector(`#quiz .rec[data-id="${CSS.escape(id)}"]`);
-  const last = t.type !== 'show' || !remainingSeasons(t).length;
-  const el = last ? card : card?.querySelector(`.season[data-season="${season}"]`);
-  record([row], season == null ? t.title : `${t.title} S${season}`, el);
-}
-
-// "Haven't seen any of it" answers the whole series; "the rest" answers each remaining season.
-function answerRest(id) {
-  const t = Q.pool.find(x => x.id === id);
-  if (!t) return;
-  const rem = remainingSeasons(t), at = nowIso();
-  const rows = rem.length === (t.seasons || []).length
-    ? [answerRow(t, null, 'not_seen', null, at)]
-    : rem.map(s => answerRow(t, s.n, 'not_seen', null, at));
-  record(rows, rows.length === 1 ? t.title : `${t.title} (rest)`, document.querySelector(`#quiz .rec[data-id="${CSS.escape(id)}"]`));
+  if (t.type !== 'show' || season != null) {
+    return record([answerRow(t, season, ans, stars, at)], season == null ? t.title : `${t.title} S${season}`, id);
+  }
+  // The whole series: every season not answered yet (or all of them, to change an answer).
+  // "Seen" is kept per season, so a season that airs later is still asked about.
+  const seasons = t.seasons || [];
+  const open = seasons.filter(s => !answerOf(t.id, s.n));
+  const targets = open.length ? open : seasons;
+  let rows;
+  if (!seasons.length) rows = [answerRow(t, null, ans, stars, at)];
+  else if (ans !== 'seen' && open.length === seasons.length) rows = [answerRow(t, null, ans, null, at)];
+  else rows = targets.map(s => answerRow(t, s.n, ans, stars, at));
+  record(rows, t.title, id);
 }
 
 function undoLast() {
@@ -947,7 +1040,7 @@ function undoLast() {
     }
   }
   store.set('answers', Q.answers); store.set('queue', Q.queue); store.set('withdrawn', Q.withdrawn);
-  renderQuiz(); renderSeen(); scheduleSave(); statusLine();
+  renderQuiz(); renderResults(); renderSeen(); scheduleSave(); statusLine();
 }
 
 function scheduleSave() {
@@ -992,42 +1085,134 @@ async function flush() {
   }
 }
 
+// ---- search: every movie and series with enough IMDb votes (data/search/titles.json) ----
+const normText = t => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+async function loadIndex() {
+  if (Q.index) return Q.index;
+  if (!Q.indexLoading) Q.indexLoading = getJson('data/search/titles.json').then(rows => {
+    Q.index = rows.map(r => ({ id: r[0], title: r[1], year: r[2], type: r[3] === 's' ? 'show' : 'movie', rating: r[4], votes: r[5],
+                               endYear: r[6], alt: r[7] || null, n: normText(r[1]), na: r[7] ? normText(r[7]) : '' }));
+    return Q.index;
+  });
+  return Q.indexLoading;
+}
+
+function searchIndex(query) {
+  const q = normText(query); if (!q) return [];
+  let tokens = q.split(' ');
+  const year = tokens.find(x => /^(19|20)\d\d$/.test(x) && tokens.length > 1);
+  if (year) tokens = tokens.filter(x => x !== year);
+  const qq = tokens.join(' ');
+  const out = [];
+  for (const t of Q.index) {
+    if (year && t.year !== +year) continue;
+    const hay = t.na ? t.n + ' | ' + t.na : t.n;
+    if (!tokens.every(x => hay.includes(x))) continue;
+    const rank = t.n === qq || t.na === qq ? 0 : t.n.startsWith(qq) || t.na.startsWith(qq) ? 1
+      : tokens.every(x => (' ' + hay).includes(' ' + x)) ? 2 : 3;
+    out.push([rank, t]);
+  }
+  out.sort((a, b) => a[0] - b[0] || b[1].votes - a[1].votes);
+  return out.slice(0, 10).map(([, t]) => t);
+}
+
+// Seasons of a series come from data/search/seasons/NN.json (NN = last two digits of its ID).
+async function loadSeasons(t) {
+  if (t.seasons !== undefined) return;
+  const k = t.id.slice(-2);
+  try {
+    if (!Q.shards[k]) Q.shards[k] = getJson(`data/search/seasons/${k}.json`);
+    const shard = await Q.shards[k];
+    t.seasons = (shard[t.id] || []).map(([n, year, eps, r]) => ({ n, year, eps, r }));
+  } catch { t.seasons = []; }
+}
+
+function renderResults() {
+  const box = document.getElementById('q-results');
+  box.innerHTML = Q.results.map(t => rowHtml(t, true)).join('');
+}
+
+async function runSearch(query) {
+  const hint = document.getElementById('q-search-hint');
+  if (!normText(query)) { Q.results = []; hint.textContent = ''; renderResults(); return; }
+  if (!Q.index) {
+    hint.textContent = 'Loading titles…';
+    try { await loadIndex(); } catch { hint.textContent = 'Couldn’t load the title list. Try again after the next rebuild.'; return; }
+  }
+  if (document.getElementById('q-search').value !== query) return;   // a newer search is under way
+  const found = searchIndex(query);
+  Q.results = found.map(t => {
+    const known = Q.titles.get(t.id);
+    if (known) return known;
+    const item = { ...t, genres: [] };
+    Q.titles.set(t.id, item);
+    return item;
+  });
+  hint.textContent = found.length ? '' : 'Nothing found. Try fewer words, or the original title.';
+  renderResults();
+  // Series: fetch their seasons, so the whole-series answer knows what it covers.
+  await Promise.all(Q.results.filter(t => t.type === 'show' && t.seasons === undefined).map(loadSeasons));
+  if (document.getElementById('q-search').value === query) renderResults();
+}
+
 async function setupQuiz(data) {
   Q.seenData = data.alsoWatched || [];
+  Q.built = data.quizAnswers || {};
+  Q.history = new Set(data.historyIds || []);
   try { Q.pool = await getJson('data/quiz.json'); } catch { Q.pool = []; }
-  if (!Q.pool.length) { document.getElementById('seen-it').hidden = true; }
-  // Forget local "undo" markers once the build no longer lists the title as seen.
-  const builtSeen = new Set(Q.seenData.flatMap(a => a.seasons ? a.seasons.map(n => keyOf(a.id, n)) : [a.id]));
-  for (const key of Object.keys(Q.withdrawn)) if (!builtSeen.has(key) && !Q.queue.some(r => r.imdb_id === key.split(':')[0])) delete Q.withdrawn[key];
-  store.set('withdrawn', Q.withdrawn);
-  const quizBox = document.getElementById('quiz');
-  quizBox.addEventListener('click', e => {
-    const btn = e.target.closest('button'); if (!btn || !quizBox.contains(btn)) return;
-    const id = btn.closest('.rec')?.dataset.id; if (!id) return;
-    if (btn.dataset.answer === 'rest') return answerRest(id);
-    const box = btn.closest('.answer'); if (!box) return;
-    const season = box.dataset.season === '' ? null : +box.dataset.season;
+  for (const t of Q.pool) Q.titles.set(t.id, t);
+  // Forget local "undo" markers once the build no longer has that answer.
+  for (const key of Object.keys(Q.withdrawn)) if (!Q.built[key] && !Q.queue.some(r => r.imdb_id === key.split(':')[0])) delete Q.withdrawn[key];
+  // Answers given here that the build now has are no longer needed locally.
+  for (const [key, a] of Object.entries(Q.answers)) {
+    const b = Q.built[key];
+    if (b && b[0] === a.answer && (b[1] || null) === (a.stars || null) && !Q.queue.some(r => keyOf(r.imdb_id, r.season === '' ? null : +r.season) === key)) delete Q.answers[key];
+  }
+  store.set('withdrawn', Q.withdrawn); store.set('answers', Q.answers);
+
+  const wrap = document.getElementById('quiz-wrap');
+  wrap.addEventListener('click', async e => {
+    const btn = e.target.closest('button'); if (!btn || !wrap.contains(btn)) return;
+    const id = btn.closest('.qrow')?.dataset.id; if (!id) return;
+    const t = Q.titles.get(id); if (!t) return;
+    if (btn.dataset.act === 'expand') {
+      if (Q.expanded.has(id)) Q.expanded.delete(id); else Q.expanded.add(id);
+      renderQuiz(); renderResults();
+      if (t.seasons === undefined) { await loadSeasons(t); renderQuiz(); renderResults(); }
+      return;
+    }
+    const ctl = btn.closest('.qctl'); if (!ctl) return;
+    const season = ctl.dataset.season === '' ? null : +ctl.dataset.season;
     if (btn.dataset.stars) answer(id, season, 'seen', +btn.dataset.stars);
     else if (btn.dataset.answer) answer(id, season, btn.dataset.answer);
   });
-  // Goodreads-style label for the star under the pointer.
-  const starLabel = (btn, text) => {
-    const scope = btn.closest('.season') || btn.closest('.rec');
-    const el = scope && scope.querySelector('.star-label'); if (el) el.textContent = text;
+  // Goodreads-style label for the star under the pointer, on that row's info line.
+  const starLabel = (b, text) => {
+    const scope = b.closest('.qseason') || b.closest('.qrow');
+    const el = scope && (scope.matches('.qseason') ? scope.querySelector('.slabel') : scope.querySelector(':scope > .qt .slabel'));
+    if (el) el.textContent = text ? '· ' + text : '';
   };
-  quizBox.addEventListener('mouseover', e => { const b = e.target.closest('button.star'); if (b) starLabel(b, STAR_LABELS[b.dataset.stars]); });
-  quizBox.addEventListener('mouseout', e => { const b = e.target.closest('button.star'); if (b) starLabel(b, ''); });
-  quizBox.addEventListener('focusin', e => { const b = e.target.closest('button.star'); if (b) starLabel(b, STAR_LABELS[b.dataset.stars]); });
+  wrap.addEventListener('mouseover', e => { const b = e.target.closest('.stars button'); if (b) starLabel(b, STAR_LABELS[b.dataset.stars]); });
+  wrap.addEventListener('mouseout', e => { const b = e.target.closest('.stars button'); if (b) starLabel(b, ''); });
+  wrap.addEventListener('focusin', e => { const b = e.target.closest('.stars button'); if (b) starLabel(b, STAR_LABELS[b.dataset.stars]); });
+
+  const input = document.getElementById('q-search');
+  let timer = null;
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => runSearch(input.value), 150); });
+  input.addEventListener('focus', () => { loadIndex().catch(() => {}); }, { once: true });
+
   document.getElementById('token-save').addEventListener('click', async () => {
-    const input = document.getElementById('token-input');
+    const tokenInput = document.getElementById('token-input');
     const msg = document.getElementById('token-msg');
-    const token = input.value.trim(); if (!token) return;
+    const token = tokenInput.value.trim(); if (!token) return;
     store.set('token', token);
     msg.textContent = 'Checking…';
     try {
       const repo = await gh('GET', `/repos/${REPO.owner}/${REPO.name}`);
       if (repo.permissions && repo.permissions.push === false) throw Object.assign(new Error('read-only'), { status: 403 });
-      input.value = ''; msg.textContent = '';
+      tokenInput.value = ''; msg.textContent = '';
       updateGate();
       statusLine('<span class="ok">Connected. Answers will be saved to the repo.</span>');
       scheduleSave();
@@ -1048,10 +1233,10 @@ async function setupQuiz(data) {
   scheduleSave();
 }
 
-// The quiz is only shown to a browser signed in with a token that can write to the repo.
+// Answering is only shown to a browser signed in with a token that can write to the repo.
 function updateGate(showSignIn = false) {
   const signedIn = !!store.get('token', null);
-  document.getElementById('quiz').hidden = !signedIn;
+  document.getElementById('quiz-wrap').hidden = !signedIn;
   document.getElementById('quiz-setup').hidden = signedIn || !showSignIn;
   document.getElementById('quiz-gate').hidden = signedIn || showSignIn;
 }
