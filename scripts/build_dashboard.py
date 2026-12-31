@@ -45,10 +45,10 @@ QUIZ_POOL_MOVIES = 800
 QUIZ_POOL_SHOWS = 400
 QUIZ_ANSWERS = ("seen", "not_seen", "maybe")
 QUIZ_RECENT_YEARS = 2                 # "recent" = released this year or in the two before
-QUIZ_RECENT_MIN_VOTES_MOVIE = 10_000
-QUIZ_RECENT_MIN_VOTES_SHOW = 3_000
-QUIZ_POOL_RECENT_MOVIES = 400
-QUIZ_POOL_RECENT_SHOWS = 200
+QUIZ_RECENT_MIN_VOTES_MOVIE = 3_000
+QUIZ_RECENT_MIN_VOTES_SHOW = 1_000
+QUIZ_POOL_RECENT_MOVIES = 900
+QUIZ_POOL_RECENT_SHOWS = 500
 SEARCH_MIN_VOTES = 1_000              # titles in the page's search...
 SEARCH_RECENT_MIN_VOTES = 100         # ...or this many, if released this year or last
 SEARCH_TYPES = {"movie": "m", "tvMovie": "m", "tvSeries": "s", "tvMiniSeries": "s"}
