@@ -74,6 +74,11 @@ browser. Seen titles join the seen list with their stars (and count toward the t
 using the seasons seen) and are never recommended; nothing answered is asked again,
 except new seasons of a series. Older answers with no season cover the whole series.
 
+**Not interested** on a recommendation hides it, unless *Include "not interested" options* is
+checked. The button shows when signed in as the owner, and each click is appended to
+`data/not_interested.csv` (`answer` = `not_interested`, or `undo` to put it back; the latest
+row per title wins). Genres are topped back up to at least 25 titles on the next build.
+
 To change the recommendations, edit `data/recommendations.csv` (`title`, `year`,
 `type` = `show` or `movie`, `because`, `why`; `imdb_id` is optional and only needed if
 the title match picks the wrong one; `pick` = `top` shows it first, as a top pick) and push. Anything already in the history is

@@ -7,6 +7,7 @@
 Reads  data/watch_history.csv, data/shows.csv, data/my_ratings.csv, data/recommendations.csv,
        data/also_watched.csv (titles seen outside the synced history, without dates)
        data/quiz_answers.csv (answers from the page's "Have I seen it?" section)
+       data/not_interested.csv (recommendations dismissed on the page)
        data/finished_shows.csv (shows finished outside the synced history)
 Writes data/dashboard.json  (plays, shows, movies, recommendations, pick-up-where-you-left-off)
        data/episodes.json   (every episode of every show you watched, with its IMDb rating)
@@ -127,6 +128,10 @@ def main():
     recs_csv = read_csv("recommendations.csv")
     also_csv = read_csv("also_watched.csv")
     quiz_csv = read_csv("quiz_answers.csv")
+    # Recommendations marked "Not interested" on the page (the latest row per title wins, and an
+    # "undo" puts the title back). They stay in the data, flagged, and the page hides them.
+    not_interested = {r["imdb_id"]: r.get("answer") for r in read_csv("not_interested.csv") if nn(r.get("imdb_id"))}
+    not_interested = {t for t, a in not_interested.items() if a == "not_interested"}
     finished = {r["imdb_id"] for r in read_csv("finished_shows.csv") if nn(r.get("imdb_id"))}
     finished_titles = {norm(r["title"]) for r in read_csv("finished_shows.csv")}
     if not plays:
@@ -518,11 +523,17 @@ def main():
             for floor in REC_VOTE_TIERS[kind]:
                 pool_g = sorted((c for c in candidates if c["type"] == kind and genre in c["genres"] and c["votes"] >= floor),
                                 key=lambda c: -c["score"])
-                chosen = pool_g[:REC_PER_GENRE]
-                if len(chosen) >= REC_PER_GENRE:
+                # "Not interested" titles come on top of the REC_PER_GENRE, so hiding them leaves enough.
+                chosen, kept = [], 0
+                for c in pool_g:
+                    if kept >= REC_PER_GENRE:
+                        break
+                    chosen.append(c)
+                    kept += c["id"] not in not_interested
+                if kept >= REC_PER_GENRE:
                     break
-            if len(chosen) < REC_PER_GENRE:
-                short.append(f"{genre} {kind}s: {len(chosen)}")
+            if kept < REC_PER_GENRE:
+                short.append(f"{genre} {kind}s: {kept}")
             for c in chosen:
                 auto[c["id"]] = c
     for c in sorted(auto.values(), key=lambda c: -c["score"]):
@@ -545,7 +556,7 @@ def main():
     dashboard = {
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "plays": out_plays, "shows": out_shows, "movies": out_movies, "myRatings": out_my,
-        "recommendations": out_recs, "recGenres": REC_GENRES, "alsoWatched": out_also,
+        "recommendations": out_recs, "recGenres": REC_GENRES, "notInterested": sorted(not_interested), "alsoWatched": out_also,
         "quizAnswered": len(quiz_latest),
         # Stars given on the site: one average per title (a series' seasons averaged first).
         "myStars": {"avg": round(sum(per_title) / len(per_title), 2) if per_title else None, "count": len(per_title),
